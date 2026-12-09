@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Onze Reis — 6 maanden herinneringen</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Caveat:wght@600&display=swap" rel="stylesheet" />
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #05060f; font-family: 'Space Grotesk', sans-serif; color: #fff; }
+
+  #globe { position: absolute; inset: 0; }
+  #globe canvas { display: block; }
+
+  .vignette { position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(5,6,15,.85) 100%); }
+
+  header { position: absolute; top: 0; left: 0; right: 0; padding: 22px 28px; z-index: 10;
+    display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+  h1 { font-size: clamp(20px, 3vw, 32px); font-weight: 700; letter-spacing: .5px; }
+  h1 span { color: #7dd3fc; }
+  .subtitle { font-family: 'Caveat', cursive; font-size: clamp(18px, 2.2vw, 26px); color: #cbd5e1; margin-top: 4px; }
+  .hint { font-size: 12px; color: #64748b; text-align: right; max-width: 220px; line-height: 1.5; }
+
+  /* Pin markers */
+  .pin { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; position: relative;
+    background: radial-gradient(circle at 35% 30%, #fef9c3, #f59e0b);
+    box-shadow: 0 0 12px 3px rgba(245, 158, 11, .55);
+    transition: transform .2s; transform: translate(-50%, -50%); }
+  .pin:hover { transform: translate(-50%, -50%) scale(1.35); }
+  .pin.visited { background: radial-gradient(circle at 35% 30%, #bbf7d0, #22c55e);
+    box-shadow: 0 0 12px 3px rgba(34,197,94,.5); }
+  .pin.active { background: radial-gradient(circle at 35% 30%, #e0f2fe, #0ea5e9);
+    box-shadow: 0 0 18px 6px rgba(14,165,233,.7); }
+  .pin .dot-label { position: absolute; bottom: 130%; left: 50%; transform: translateX(-50%);
+    white-space: nowrap; font-size: 11px; background: rgba(15,23,42,.9); padding: 3px 8px;
+    border-radius: 6px; border: 1px solid rgba(148,163,184,.3); opacity: 0; transition: opacity .2s;
+    pointer-events: none; }
+  .pin:hover .dot-label, .pin.active .dot-label { opacity: 1; }
+
+  /* Memory card */
+  #card { position: absolute; right: 26px; top: 50%; transform: translateY(-50%) translateX(30px);
+    width: min(360px, 86vw); z-index: 10; opacity: 0; pointer-events: none;
+    transition: opacity .45s ease, transform .45s ease;
+    background: rgba(15, 23, 42, .82); backdrop-filter: blur(14px);
+    border: 1px solid rgba(148,163,184,.25); border-radius: 18px; padding: 22px; }
+  #card.open { opacity: 1; pointer-events: auto; transform: translateY(-50%) translateX(0); }
+  #card .date { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #7dd3fc; margin-bottom: 6px; }
+  #card h2 { font-size: 22px; margin-bottom: 4px; }
+  #card .place { font-family: 'Caveat', cursive; font-size: 20px; color: #fbbf24; margin-bottom: 12px; }
+  #card p { font-size: 14px; line-height: 1.6; color: #cbd5e1; }
+  #card .photo { width: 100%; height: 150px; object-fit: cover; border-radius: 12px; margin-bottom: 14px;
+    background: linear-gradient(135deg, #1e293b, #334155); display: flex; align-items: center;
+    justify-content: center; color: #475569; font-size: 12px; }
+  #card .song { margin-top: 14px; font-size: 13px; color: #94a3b8; display: flex; gap: 8px; align-items: center; }
+  #card .song b { color: #e2e8f0; }
+  #card .close { position: absolute; top: 12px; right: 14px; cursor: pointer; color: #64748b;
+    font-size: 18px; background: none; border: none; }
+  #card .close:hover { color: #fff; }
+
+  /* Timeline */
+  #timeline { position: absolute; bottom: 0; left: 0; right: 0; z-index: 10; padding: 18px 28px 24px;
+    background: linear-gradient(transparent, rgba(5,6,15,.9) 40%); }
+  #timeline .track { display: flex; align-items: center; gap: 0; }
+  .t-stop { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; }
+  .t-dot { width: 13px; height: 13px; border-radius: 50%; background: #334155; border: 2px solid #475569;
+    transition: all .25s; }
+  .t-stop:hover .t-dot { transform: scale(1.3); }
+  .t-stop.visited .t-dot { background: #22c55e; border-color: #4ade80; }
+  .t-stop.active .t-dot { background: #0ea5e9; border-color: #7dd3fc; box-shadow: 0 0 14px 4px rgba(14,165,233,.55); transform: scale(1.3); }
+  .t-stop .t-label { font-size: 11px; color: #94a3b8; white-space: nowrap; }
+  .t-stop.active .t-label { color: #fff; }
+  .t-line { height: 2px; flex: 1; background: #1e293b; margin-bottom: 22px; position: relative; }
+  .t-line.filled { background: linear-gradient(90deg, #22c55e, #0ea5e9); }
+
+  /* Buttons */
+  #startBtn { position: absolute; left: 28px; bottom: 96px; z-index: 10;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1); border: none; color: #fff;
+    font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 15px;
+    padding: 13px 26px; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(14,165,233,.4); transition: transform .2s, opacity .2s; }
+  #startBtn:hover { transform: scale(1.05); }
+  #startBtn.hidden { opacity: 0; pointer-events: none; }
+
+  /* Intro overlay */
+  #intro { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 24px;
+    background: radial-gradient(ellipse at center, rgba(5,6,15,.55), rgba(5,6,15,.92));
+    transition: opacity .8s; }
+  #intro.gone { opacity: 0; pointer-events: none; }
+  #intro h2 { font-family: 'Caveat', cursive; font-size: clamp(38px, 6vw, 64px); color: #fff; }
+  #intro p { margin-top: 10px; color: #94a3b8; max-width: 460px; line-height: 1.6; font-size: 15px; }
+  #intro button { margin-top: 28px; background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    border: none; color: #fff; font-family: 'Space Grotesk', sans-serif; font-weight: 700;
+    font-size: 17px; padding: 15px 40px; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 10px 30px rgba(99,102,241,.45); transition: transform .2s; }
+  #intro button:hover { transform: scale(1.06); }
+
+  /* Finale */
+  #finale { position: absolute; inset: 0; z-index: 20; display: none; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 24px;
+    background: radial-gradient(ellipse at center, rgba(5,6,15,.5), rgba(5,6,15,.9)); }
+  #finale.show { display: flex; animation: fadein 1.2s; }
+  #finale h2 { font-family: 'Caveat', cursive; font-size: clamp(40px, 7vw, 72px);
+    background: linear-gradient(90deg, #7dd3fc, #fbbf24); -webkit-background-clip: text;
+    background-clip: text; color: transparent; }
+  #finale p { margin-top: 14px; color: #cbd5e1; font-size: 17px; max-width: 480px; line-height: 1.7; }
+  #finale .seq { font-size: 26px; margin-top: 8px; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% { opacity: .4 } 50% { opacity: 1 } }
+  @keyframes fadein { from { opacity: 0 } to { opacity: 1 } }
+  #finale button { margin-top: 30px; background: none; border: 1px solid rgba(148,163,184,.4);
+    color: #cbd5e1; font-family: 'Space Grotesk', sans-serif; font-size: 14px;
+    padding: 10px 24px; border-radius: 999px; cursor: pointer; }
+  #finale button:hover { color: #fff; border-color: #fff; }
+
+  #fallback { position: absolute; inset: 0; z-index: 30; display: none; align-items: center;
+    justify-content: center; text-align: center; padding: 24px; color: #94a3b8; line-height: 1.7; }
+
+  @media (max-width: 640px) {
+    #card { right: 50%; transform: translateY(-50%) translateX(50%) scale(.95); top: 42%; }
+    #card.open { transform: translateY(-50%) translateX(50%) scale(1); }
+    .hint { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="globe"></div>
+<div class="vignette"></div>
+
+<header>
+  <div>
+    <h1>Onze Reis <span>·</span> 6 maanden</h1>
+    <div class="subtitle">elke pin = een herinnering</div>
+  </div>
+  <div class="hint">Sleep om te draaien · scroll om te zoomen · klik op een pin</div>
+</header>
+
+<div id="card">
+  <button class="close" onclick="closeCard()">✕</button>
+  <div class="photo" id="cPhoto">foto komt hier</div>
+  <div class="date" id="cDate"></div>
+  <h2 id="cTitle"></h2>
+  <div class="place" id="cPlace"></div>
+  <p id="cStory"></p>
+  <div class="song" id="cSong"></div>
+</div>
+
+<button id="startBtn">▶ Start de reis</button>
+
+<div id="timeline"><div class="track" id="track"></div></div>
+
+<div id="intro">
+  <h2>Hé! Klaar voor een reis?</h2>
+  <p>De afgelopen zes maanden zijn we best wat plaatsen geweest.
+     Ik heb ze allemaal op een wereldbol geprikt. Druk op start en reis met me mee. 🌍</p>
+  <button onclick="startExperience()">Start de reis ✈️</button>
+</div>
+
+<div id="finale">
+  <h2>Wordt vervolgd…</h2>
+  <p>Seizoen 2 begint binnenkort.<br>Ik heb al een paar lege pinnen voor je klaargezet.</p>
+  <div class="seq">📍📍📍</div>
+  <button onclick="resetTour()">↺ Nog eens afspelen</button>
+</div>
+
+<div id="fallback"><p>De wereldbol kon niet laden.<br>Check je internetverbinding (de kaart wordt van een CDN geladen) en ververs de pagina.</p></div>
+
+<script src="https://unpkg.com/globe.gl@2.34.0/dist/globe.gl.min.js"></script>
+<script>
+  // ============================================================
+  //  HIER PAS JE ALLES AAN — elke herinnering is één blokje
+  //  lat/lng vind je op gps-coordinates.net of google maps
+  //  (rechtsklik op de plek → eerste getallen = lat, lng)
+  // ============================================================
+  const MEMORIES = [
+    {
+      title: "De eerste pin",
+      place: "Amsterdam, Nederland",
+      date: "Januari 2025",
+      lat: 52.37, lng: 4.89,
+      photo: "",                       // zet hier een fotolink of bestandsnaam, bv. "foto1.jpg"
+      song: "Artiest – Titel van het nummer dat erbij hoort",
+      story: "Schrijf hier het verhaal. Waarom is deze plek speciaal? Wat gebeurde er? Eén alinea is genoeg — geheimtip: kleine details onthoud je beter dan grote woorden."
+    },
+    {
+      title: "Weekend trip",
+      place: "Parijs, Frankrijk",
+      date: "Februari 2025",
+      lat: 48.86, lng: 2.35,
+      photo: "",
+      song: "",
+      story: "Verander dit blokje, kopieer het voor meer herinneringen, of verwijder wat je niet nodig hebt."
+    },
+    {
+      title: "Zomer avontuur",
+      place: "Barcelona, Spanje",
+      date: "Juni 2025",
+      lat: 41.39, lng: 2.17,
+      photo: "",
+      song: "",
+      story: "…"
+    }
+  ];
+
+  const FINALE_TEXT = "Wordt vervolgd…";
+  const FINALE_SUB = "Seizoen 2 begint binnenkort.<br>Ik heb al een paar lege pinnen voor je klaargezet.";
+  const INTRO_TITLE = "Hé! Klaar voor een reis?";
+  const INTRO_TEXT = "De afgelopen zes maanden zijn we best wat plaatsen geweest. Ik heb ze allemaal op een wereldbol geprikt. Druk op start en reis met me mee. 🌍";
+
+  // ============================================================
+  //  Vanaf hier hoef je normaal niks te veranderen
+  // ============================================================
+  document.querySelector("#intro h2").textContent = INTRO_TITLE;
+  document.querySelector("#intro p").textContent = INTRO_TEXT;
+  document.querySelector("#finale h2").textContent = FINALE_TEXT;
+  document.querySelector("#finale p").innerHTML = FINALE_SUB;
+
+  let globe, currentIdx = -1, touring = false, tourTimer = null;
+
+  function initGlobe() {
+    if (typeof Globe === "undefined") {
+      document.getElementById("fallback").style.display = "flex";
+      return;
+    }
+    globe = Globe({ animateIn: true })(document.getElementById("globe"))
+      .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg")
+      .bumpImageUrl("https://unpkg.com/three-globe/example/img/earth-topology.png")
+      .backgroundImageUrl("https://unpkg.com/three-globe/example/img/night-sky.png")
+      .atmosphereColor("#38bdf8")
+      .atmosphereAltitude(0.22)
+      .htmlElementsData(MEMORIES)
+      .htmlLat(d => d.lat)
+      .htmlLng(d => d.lng)
+      .htmlAltitude(0.03)
+      .htmlElement(d => {
+        const el = document.createElement("div");
+        el.className = "pin";
+        el.innerHTML = `<span class="dot-label">${d.title}</span>`;
+        el.onclick = () => goTo(MEMORIES.indexOf(d), true);
+        return el;
+      });
+
+    globe.controls().autoRotate = true;
+    globe.controls().autoRotateSpeed = 0.6;
+    globe.controls().enableDamping = true;
+    globe.pointOfView({ lat: 25, lng: 10, altitude: 2.6 }, 0);
+
+    buildTimeline();
+  }
+
+  function buildTimeline() {
+    const track = document.getElementById("track");
+    track.innerHTML = "";
+    MEMORIES.forEach((m, i) => {
+      if (i > 0) {
+        const line = document.createElement("div");
+        line.className = "t-line";
+        track.appendChild(line);
+      }
+      const stop = document.createElement("div");
+      stop.className = "t-stop";
+      stop.innerHTML = `<div class="t-dot"></div><div class="t-label">${m.date}</div>`;
+      stop.onclick = () => goTo(i, true);
+      track.appendChild(stop);
+    });
+  }
+
+  function refreshTimeline() {
+    document.querySelectorAll(".t-stop").forEach((s, i) => {
+      s.classList.toggle("visited", i < currentIdx);
+      s.classList.toggle("active", i === currentIdx);
+    });
+    document.querySelectorAll(".t-line").forEach((l, i) => {
+      l.classList.toggle("filled", i < currentIdx);
+    });
+    document.querySelectorAll(".pin").forEach((p, i) => {
+      p.classList.toggle("visited", i < currentIdx);
+      p.classList.toggle("active", i === currentIdx);
+    });
+  }
+
+  function showCard(m) {
+    const photo = document.getElementById("cPhoto");
+    if (m.photo) {
+      photo.innerHTML = "";
+      const img = document.createElement("img");
+      img.src = m.photo;
+      img.style.cssText = "width:100%;height:150px;object-fit:cover;border-radius:12px;display:block;";
+      img.onerror = () => { photo.innerHTML = "foto niet gevonden 🙈"; };
+      photo.appendChild(img);
+    } else {
+      photo.innerHTML = "📷 foto komt hier";
+    }
+    document.getElementById("cDate").textContent = m.date;
+    document.getElementById("cTitle").textContent = m.title;
+    document.getElementById("cPlace").textContent = "📍 " + m.place;
+    document.getElementById("cStory").textContent = m.story;
+    document.getElementById("cSong").innerHTML = m.song ? `🎵 <span><b>${m.song}</b></span>` : "";
+    document.getElementById("card").classList.add("open");
+  }
+
+  function closeCard() {
+    document.getElementById("card").classList.remove("open");
+  }
+
+  function goTo(idx, fly) {
+    currentIdx = idx;
+    const m = MEMORIES[idx];
+    globe.controls().autoRotate = false;
+    if (fly) globe.pointOfView({ lat: m.lat, lng: m.lng, altitude: 1.7 }, 1100);
+    showCard(m);
+    refreshTimeline();
+  }
+
+  function startTour() {
+    touring = true;
+    document.getElementById("startBtn").classList.add("hidden");
+    closeCard();
+    let i = 0;
+    const step = () => {
+      if (i >= MEMORIES.length) { finishTour(); return; }
+      goTo(i, true);
+      i++;
+      tourTimer = setTimeout(step, 4200);
+    };
+    step();
+  }
+
+  function finishTour() {
+    touring = false;
+    closeCard();
+    globe.pointOfView({ altitude: 2.6 }, 1600);
+    setTimeout(() => document.getElementById("finale").classList.add("show"), 1200);
+  }
+
+  function resetTour() {
+    document.getElementById("finale").classList.remove("show");
+    currentIdx = -1;
+    refreshTimeline();
+    globe.controls().autoRotate = true;
+    document.getElementById("startBtn").classList.remove("hidden");
+  }
+
+  function startExperience() {
+    document.getElementById("intro").classList.add("gone");
+    setTimeout(() => {
+      globe.pointOfView({ altitude: 2.2 }, 1500);
+      document.getElementById("startBtn").classList.remove("hidden");
+    }, 400);
+  }
+
+  document.getElementById("startBtn").onclick = () => {
+    clearTimeout(tourTimer);
+    resetTour();
+    setTimeout(startTour, 100);
+  };
+
+  window.addEventListener("load", initGlobe);
+</script>
+</body>
+</html>
