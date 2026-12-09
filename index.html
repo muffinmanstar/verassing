@@ -218,12 +218,24 @@
 
   let globe, currentIdx = -1, touring = false, tourTimer = null;
 
+  function showFallback(msg) {
+    const f = document.getElementById("fallback");
+    f.innerHTML = "<p>" + msg + "</p>";
+    f.style.display = "flex";
+  }
+
   function initGlobe() {
     if (typeof Globe === "undefined") {
-      document.getElementById("fallback").style.display = "flex";
+      showFallback("De kaart kon niet laden.<br>Check je internetverbinding en ververs de pagina (Ctrl+Shift+R).");
       return;
     }
-    globe = Globe({ animateIn: true, rendererConfig: { antialias: true, powerPreference: "high-performance" } })(document.getElementById("globe"))
+    try {
+      globe = Globe({ animateIn: true, rendererConfig: { antialias: true, powerPreference: "high-performance" } })(document.getElementById("globe"));
+    } catch (err) {
+      showFallback("Je browser kon de 3D-modus niet starten.<br><br>Probeer: gebruik Chrome of Edge, zet 'Hardwareversnelling' AAN in de browserinstellingen, en ververs de pagina.<br><br><small>" + (err && err.message ? err.message : "onbekende fout") + "</small>");
+      return;
+    }
+    globe
       .globeImageUrl("https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg")
       .backgroundImageUrl("https://unpkg.com/three-globe/example/img/night-sky.png")
       .showAtmosphere(true)
@@ -348,6 +360,10 @@
   }
 
   function startExperience() {
+    if (!globe) {
+      showFallback("De wereldbol is nog niet (goed) geladen.<br>Ververs de pagina (Ctrl+Shift+R). Lukt het dan niet? Probeer een andere browser en zet 'Hardwareversnelling' aan.");
+      return;
+    }
     document.getElementById("intro").classList.add("gone");
     setTimeout(() => {
       globe.pointOfView({ altitude: 2.2 }, 1500);
